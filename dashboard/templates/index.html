@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pakistan JobScope — Research Dashboard</title>
+
+  <!-- Bootstrap 5 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+  <!-- DataTables + Bootstrap 5 theme -->
+  <link rel="stylesheet" href="https://cdn.datatables.net/2.0.8/css/dataTables.bootstrap5.min.css" />
+  <!-- Bootstrap Icons -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+
+  <style>
+    body { background: #f4f6f8; }
+
+    /* Sidebar */
+    #sidebar {
+      width: 260px; min-width: 260px;
+      background: #1e2a38;
+      color: #cfd8e3;
+      min-height: 100vh;
+      padding: 0;
+      flex-shrink: 0;
+    }
+    #sidebar .brand {
+      padding: 20px 18px 12px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #fff;
+      border-bottom: 1px solid #2d3e50;
+    }
+    #sidebar .brand small { display: block; font-size: .72rem; font-weight: 400; color: #7a9abf; margin-top: 2px; }
+    .session-item {
+      padding: 10px 18px;
+      cursor: pointer;
+      border-bottom: 1px solid #26384a;
+      transition: background .15s;
+    }
+    .session-item:hover { background: #26384a; }
+    .session-item.active { background: #0d6efd; color: #fff; }
+    .session-item.active .text-muted { color: #cde !important; }
+    .session-name { font-size: .8rem; font-weight: 500; word-break: break-all; }
+    .session-meta { font-size: .72rem; color: #7a9abf; margin-top: 2px; }
+
+    /* Main */
+    #main { flex: 1; padding: 24px; overflow: auto; }
+
+    /* Stat cards */
+    .stat-card { border: none; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06) !important; }
+    .stat-card .card-body { padding: 16px 12px; }
+    .stat-value { font-size: 1.8rem; font-weight: 700; line-height: 1; }
+    .stat-label {
+      font-size: .78rem;
+      color: #6c757d;
+      margin-top: 4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Table */
+    #jobTable td, #jobTable th {
+      font-size: .8rem;
+      white-space: nowrap;
+      padding: 6px 10px !important;
+      vertical-align: middle;
+    }
+    #jobTable td.description-col { white-space: normal; max-width: 300px; }
+
+    /* Gender badge */
+    .badge-female   { background: #f8d7da; color: #842029; }
+    .badge-male     { background: #cfe2ff; color: #084298; }
+    .badge-none     { background: #d1e7dd; color: #0a3622; }
+    .badge-unknown  { background: #e2e3e5; color: #41464b; }
+
+    /* General cards */
+    #main .card { border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.06) !important; }
+
+    .empty-state { padding: 80px 20px; text-align: center; color: #adb5bd; }
+    .empty-state i { font-size: 3rem; margin-bottom: 12px; }
+  </style>
+</head>
+<body>
+<div class="d-flex">
+
+  <!-- Sidebar -->
+  <div id="sidebar">
+    <div class="brand">
+      Pakistan JobScope
+      <small>Employment Discrimination Research</small>
+    </div>
+    <div id="session-list">
+      {% if sessions %}
+        {% for s in sessions %}
+        <div class="session-item" data-filename="{{ s.filename }}" onclick="loadSession('{{ s.filename }}', this)">
+          <div class="session-name"><i class="bi bi-file-earmark-spreadsheet me-1"></i>{{ s.filename }}</div>
+          <div class="session-meta">{{ s.row_count }} jobs</div>
+        </div>
+        {% endfor %}
+      {% else %}
+        <div class="p-3" style="font-size:.8rem; color:#7a9abf;">
+          No scrape sessions yet.<br>Run the scraper to get started.
+        </div>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Main content -->
+  <div id="main">
+
+    <!-- Empty state -->
+    <div id="empty-state" class="empty-state">
+      <div><i class="bi bi-bar-chart-line-fill d-block"></i></div>
+      <h5 class="mt-2">Select a scrape session</h5>
+      <p class="text-muted small">Choose a session from the sidebar to view its data.</p>
+    </div>
+
+    <!-- Dashboard (hidden until a session loads) -->
+    <div id="dashboard" style="display:none;">
+
+      <!-- Header row -->
+      <div class="d-flex align-items-center justify-content-between mb-3">
+        <h5 id="session-title" class="mb-0 fw-semibold"></h5>
+        <div class="d-flex gap-2">
+          <a id="btn-dl-csv" href="#" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-filetype-csv me-1"></i>Download CSV
+          </a>
+          <a id="btn-dl-excel" href="#" class="btn btn-sm btn-success">
+            <i class="bi bi-file-earmark-excel me-1"></i>Download Excel
+          </a>
+        </div>
+      </div>
+
+      <!-- Stats cards -->
+      <div class="row g-3 mb-4" id="stats-row">
+        <div class="col-6 col-md-2">
+          <div class="card stat-card shadow-sm">
+            <div class="card-body">
+              <div class="stat-value text-primary" id="stat-total">—</div>
+              <div class="stat-label">Total Jobs</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card stat-card shadow-sm">
+            <div class="card-body">
+              <div class="stat-value text-danger" id="stat-female">—</div>
+              <div class="stat-label">Female</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card stat-card shadow-sm">
+            <div class="card-body">
+              <div class="stat-value text-primary" id="stat-male">—</div>
+              <div class="stat-label">Male</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card stat-card shadow-sm">
+            <div class="card-body">
+              <div class="stat-value text-success" id="stat-none">—</div>
+              <div class="stat-label">No Preference</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card stat-card shadow-sm">
+            <div class="card-body">
+              <div class="stat-value text-secondary" id="stat-unknown">—</div>
+              <div class="stat-label">Unknown</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-6 col-md-2">
+          <div class="card stat-card shadow-sm">
+            <div class="card-body">
+              <div class="stat-value text-warning" id="stat-industries">—</div>
+              <div class="stat-label">Industries</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters -->
+      <div class="card shadow-sm mb-3">
+        <div class="card-body py-2">
+          <div class="row g-2 align-items-end">
+            <div class="col-md-3">
+              <label class="form-label small mb-1 fw-semibold">Gender Preference</label>
+              <select id="filter-gender" class="form-select form-select-sm" onchange="applyFilters()">
+                <option value="">All</option>
+                <option value="Female">Female</option>
+                <option value="Male">Male</option>
+                <option value="No Preference">No Preference</option>
+                <option value="Unknown">Unknown</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1 fw-semibold">Industry</label>
+              <select id="filter-industry" class="form-select form-select-sm" onchange="applyFilters()">
+                <option value="">All Industries</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1 fw-semibold">Career Level</label>
+              <select id="filter-career" class="form-select form-select-sm" onchange="applyFilters()">
+                <option value="">All Levels</option>
+              </select>
+            </div>
+            <div class="col-md-3">
+              <label class="form-label small mb-1 fw-semibold">Search</label>
+              <input type="text" id="filter-search" class="form-control form-control-sm"
+                     placeholder="Title, company, skills…" oninput="applyFilters()" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Table -->
+      <div class="card shadow-sm">
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table id="jobTable" class="table table-hover table-bordered mb-0 w-100">
+              <thead id="table-head" class="table-dark"></thead>
+              <tbody id="table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div><!-- /dashboard -->
+  </div><!-- /main -->
+</div>
+
+<!-- Scripts -->
+<script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.datatables.net/2.0.8/js/dataTables.min.js"></script>
+<script src="https://cdn.datatables.net/2.0.8/js/dataTables.bootstrap5.min.js"></script>
+
+<script>
+  let dtTable = null;
+  let allRows = [];
+  let allColumns = [];
+  let currentFile = null;
+
+  // Date formatter
+  function formatDate(isoString) {
+    if (!isoString) return '';
+    const d = new Date(isoString);
+    if (isNaN(d)) return isoString;
+    return d.toLocaleDateString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  // Gender badge helper
+  function genderBadge(val) {
+    const v = (val || '').toLowerCase();
+    if (v === 'female')       return `<span class="badge badge-female">${val}</span>`;
+    if (v === 'male')         return `<span class="badge badge-male">${val}</span>`;
+    if (v.includes('no') || v.includes('none')) return `<span class="badge badge-none">${val}</span>`;
+    return `<span class="badge badge-unknown">${val || 'Unknown'}</span>`;
+  }
+
+  function loadSession(filename, el) {
+    // Highlight sidebar item
+    document.querySelectorAll('.session-item').forEach(x => x.classList.remove('active'));
+    el.classList.add('active');
+    currentFile = filename;
+
+    document.getElementById('empty-state').style.display = 'none';
+    document.getElementById('dashboard').style.display = 'block';
+    document.getElementById('session-title').textContent = filename;
+    document.getElementById('btn-dl-csv').href   = `/download/${filename}/csv`;
+    document.getElementById('btn-dl-excel').href = `/download/${filename}/excel`;
+
+    // Reset filters
+    document.getElementById('filter-gender').value   = '';
+    document.getElementById('filter-industry').value = '';
+    document.getElementById('filter-career').value   = '';
+    document.getElementById('filter-search').value   = '';
+
+    fetch(`/api/session/${filename}`)
+      .then(r => r.json())
+      .then(payload => {
+        allColumns = payload.columns || [];
+        allRows    = payload.data    || [];
+        buildTable(allColumns, allRows);
+        buildStats(allRows);
+        buildFilterOptions(allRows);
+      })
+      .catch(err => alert('Failed to load session: ' + err));
+  }
+
+  function buildStats(rows) {
+    const counts = { Female: 0, Male: 0, none: 0, Unknown: 0 };
+    const industries = new Set();
+    rows.forEach(r => {
+      const g = (r.gender_preference || '').toLowerCase();
+      if (g === 'female') counts.Female++;
+      else if (g === 'male') counts.Male++;
+      else if (g.includes('no') || g.includes('none')) counts.none++;
+      else counts.Unknown++;
+      if (r.industry && r.industry !== 'N/A') industries.add(r.industry);
+    });
+    document.getElementById('stat-total').textContent     = rows.length.toLocaleString();
+    document.getElementById('stat-female').textContent    = counts.Female.toLocaleString();
+    document.getElementById('stat-male').textContent      = counts.Male.toLocaleString();
+    document.getElementById('stat-none').textContent      = counts.none.toLocaleString();
+    document.getElementById('stat-unknown').textContent   = counts.Unknown.toLocaleString();
+    document.getElementById('stat-industries').textContent = industries.size.toLocaleString();
+  }
+
+  function buildFilterOptions(rows) {
+    const industries = [...new Set(rows.map(r => r.industry).filter(v => v && v !== 'N/A'))].sort();
+    const careers    = [...new Set(rows.map(r => r.career_level).filter(v => v && v !== 'N/A'))].sort();
+
+    const indSel = document.getElementById('filter-industry');
+    indSel.innerHTML = '<option value="">All Industries</option>';
+    industries.forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v; indSel.appendChild(o); });
+
+    const carSel = document.getElementById('filter-career');
+    carSel.innerHTML = '<option value="">All Levels</option>';
+    careers.forEach(v => { const o = document.createElement('option'); o.value = v; o.textContent = v; carSel.appendChild(o); });
+  }
+
+  function applyFilters() {
+    if (!dtTable) return;
+    const gender   = document.getElementById('filter-gender').value.toLowerCase();
+    const industry = document.getElementById('filter-industry').value.toLowerCase();
+    const career   = document.getElementById('filter-career').value.toLowerCase();
+    const search   = document.getElementById('filter-search').value.toLowerCase();
+
+    const gCol  = allColumns.indexOf('gender_preference');
+    const iCol  = allColumns.indexOf('industry');
+    const caCol = allColumns.indexOf('career_level');
+
+    // Use DataTables column search for dropdowns, global search for text
+    if (gCol  >= 0) dtTable.column(gCol).search(gender,   false, false);
+    if (iCol  >= 0) dtTable.column(iCol).search(industry, false, false);
+    if (caCol >= 0) dtTable.column(caCol).search(career,  false, false);
+    dtTable.search(search).draw();
+  }
+
+  function buildTable(columns, rows) {
+    // Destroy existing table
+    if (dtTable) { dtTable.destroy(); dtTable = null; }
+
+    // Build header
+    const thead = document.getElementById('table-head');
+    thead.innerHTML = '<tr>' + columns.map(c => `<th>${c}</th>`).join('') + '</tr>';
+
+    // Build body
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = '';
+    const gIdx = columns.indexOf('gender_preference');
+    rows.forEach(row => {
+      const tr = document.createElement('tr');
+      columns.forEach((col, i) => {
+        const td = document.createElement('td');
+        const val = row[col] || '';
+        if (i === gIdx) {
+          td.innerHTML = genderBadge(val);
+        } else if (col === 'description') {
+          td.className = 'description-col';
+          td.textContent = val.length > 200 ? val.slice(0, 200) + '…' : val;
+        } else if (col === 'url' && val) {
+          td.innerHTML = `<a href="${val}" target="_blank" rel="noopener">Link</a>`;
+        } else if (col === 'scraped_at' || col === 'posted_date') {
+          td.textContent = formatDate(val);
+        } else if (col === 'is_verified') {
+          if (val === true || val === 'True') {
+            td.innerHTML = '<span class="text-success" title="Verified"><i class="bi bi-patch-check-fill"></i></span>';
+          } else if (val === false || val === 'False') {
+            td.innerHTML = '<span class="text-warning" title="Unverified"><i class="bi bi-exclamation-triangle-fill"></i></span>';
+          } else {
+            td.innerHTML = '<span class="text-muted"><i class="bi bi-dash"></i></span>';
+          }
+          td.className = 'text-center';
+        } else {
+          td.textContent = val;
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+
+    // Init DataTables
+    dtTable = new DataTable('#jobTable', {
+      pageLength: 25,
+      lengthMenu: [10, 25, 50, 100],
+      scrollX: true,
+      order: [],
+      language: { search: '' },
+      dom: '<"d-flex justify-content-between align-items-center mb-2"li>tp',
+    });
+  }
+
+  // Auto-load first session if available
+  window.addEventListener('DOMContentLoaded', () => {
+    const first = document.querySelector('.session-item');
+    if (first) first.click();
+  });
+</script>
+</body>
+</html>

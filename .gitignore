@@ -1,0 +1,38 @@
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+*.pyo
+
+# Environment / secrets
+.env
+.env.*
+!.env.example
+data/dashboard_users.json
+
+# Scraped data: never commit. Only data/.gitkeep is tracked.
+data/*
+!data/.gitkeep
+scrapes/
+data/seen_urls.json
+data/seen_urls.tmp
+data/debug/
+data/*.pid
+data/*.lock
+data/.stop_flag
+rozee_research_dataset.csv
+
+# Logs
+*.log
+scraper_agent.log
+
+# Debug dumps
+debug_*.html
+
+# Node / React
+frontend/node_modules/
+frontend/dist/
+
+# macOS
+.DS_Store

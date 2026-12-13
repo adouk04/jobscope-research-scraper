@@ -1,0 +1,77 @@
+# Pakistan JobScope — Employment Discrimination Research Config
+# Investigates gender-based employment discrimination across ALL sectors on rozee.pk
+# Edit this file to change collection targets and filters. No code changes needed.
+
+# --- Scraping Mode ---
+# "by_industry" : visits jobs-by-industry, scrapes every category automatically (recommended)
+# "search"      : scrapes the single start_url below (legacy mode)
+mode: "by_industry"
+
+# --- Scraping Target ---
+source:
+  site: "rozee.pk"
+  industry_page: "https://www.rozee.pk/jobs-by-industry"  # used when mode=by_industry
+  start_url: "https://www.rozee.pk/job/jsearch/q/all"     # used when mode=search
+  # Filters: set to null to scrape all jobs (recommended for full research sample)
+  industry_filter: null          # e.g. "Information Technology" — null = all industries
+  gender_filter: null            # null = collect all gender-targeted and neutral ads
+  max_jobs: null                 # null = unlimited (target: 50,000–100,000 ads)
+  headless: false                # true = headless Chrome (may be detected by Cloudflare)
+  show_browser: true            # true = browser window visible on screen | false = runs off-screen (recommended)
+  captcha_wait: 60               # seconds to wait for manual CAPTCHA (set 0 to disable)
+  page_delay: [1.5, 3.0]         # [min, max] seconds between page requests (polite crawl)
+  jobs_per_page: 20              # rozee.pk pagination size
+  max_retries: 3                 # retry failed pages before skipping
+  listing_timeout: 30            # seconds to wait for cards or a true empty state
+  loading_retries: 2             # reload persistent skeleton pages before requeueing
+  loading_backoff: [10, 20]      # seconds before each skeleton-page reload
+  request_timeout: 30            # seconds for optional detail API enrichment
+  detail_api:
+    enabled: true                # false = public listing cards only
+    max_retries: 1              # listing data is available; don't hammer a rejected private endpoint
+    max_consecutive_failures: 3  # circuit-break to listing-only mode after repeated 403/errors
+  chrome_version_main: null      # null = auto-detect installed Chrome major version
+                                 # (pin only if auto-detection misbehaves, e.g. 149)
+
+# --- Supabase Storage ---
+supabase:
+  enabled: true
+  batch_size: 10                 # upsert to DB every N jobs
+
+# --- Output fields (captured for each job ad) ---
+fields:
+  - title
+  - url
+  - company
+  - is_verified
+  - location
+  - gender_preference          # "Male" | "Female" | "No Preference" | "Unknown"
+  - industry
+  - functional_area
+  - salary
+  - experience_required
+  - education_required
+  - job_type                   # full-time, part-time, contract, etc.
+  - posted_date
+  - skills
+  - description
+  - scraped_at
+
+# --- Parallel scraping (industry mode) ---
+# Used by scraper/orchestrator.py. Has no effect on single-worker runs
+# (i.e. `python -m scraper.main --industry-mode` without --worker-id).
+parallel:
+  workers: 3                    # 1–4 recommended; capped by your CPU/RAM
+  max_category_crashes: 3       # after N consecutive crashes on the same category, skip it (mark failed)
+  worker_startup_jitter: [0, 5] # [min, max] seconds between worker spawns so they don't sync-pulse rozee
+  stop_flag_file: "data/.stop_flag"  # touch this file (or POST /api/scrape/stop) to gracefully stop all workers
+
+# --- Pre-filter (rule-based quality gate) ---
+filters:
+  blocked_keywords: []         # skip jobs whose title/description contain any of these
+  min_description_length: 20  # skip stub listings with very short descriptions
+
+# --- Deduplication ---
+dedup:
+  key_field: "url"             # deduplicate by job URL
+  checkpoint_file: "data/seen_urls.json"

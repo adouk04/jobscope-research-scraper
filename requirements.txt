@@ -1,0 +1,16 @@
+# Pinned so every machine installs the same, tested versions.
+# Supports Python 3.11-3.13. Run `python scripts/check_setup.py` after installing.
+requests==2.34.2
+beautifulsoup4==4.15.0
+lxml==6.1.3
+selenium==4.51.0
+undetected-chromedriver==3.5.5
+# undetected-chromedriver imports distutils, which Python 3.12+ removed;
+# setuptools provides the replacement shim.
+setuptools==84.0.0
+openpyxl==3.1.5
+pyyaml==6.0.3
+python-dotenv==1.2.4
+flask==3.1.3
+flask-cors==6.0.5
+psycopg2-binary==2.9.13
